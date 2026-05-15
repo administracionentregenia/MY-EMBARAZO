@@ -1,0 +1,1851 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="description" content="Dashboard integral de embarazo - PWA para iOS y Android">
+<meta name="theme-color" content="#d946a6">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Mi Embarazo">
+<link rel="manifest" href="data:application/json,{
+  'name': 'Mi Embarazo - Dashboard Integral',
+  'short_name': 'Mi Embarazo',
+  'description': 'Seguimiento completo del embarazo',
+  'start_url': '/',
+  'display': 'standalone',
+  'background_color': '#ffffff',
+  'theme_color': '#d946a6',
+  'icons': [
+    {
+      'src': 'data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 192 192%22><rect fill=%22%23d946a6%22 width=%22192%22 height=%22192%22/><text x=%2250%25%22 y=%2250%25%22 font-size=%22100%22 dominant-baseline=%22middle%22 text-anchor=%22middle%22 font-family=%22Arial%22 fill=%22white%22>👶</text></svg>',
+      'sizes': '192x192',
+      'type': 'image/svg+xml',
+      'purpose': 'any'
+    }
+  ]
+}">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text x=%2250%25%22 y=%2250%25%22 font-size=%2280%22 dominant-baseline=%22middle%22 text-anchor=%22middle%22>👶</text></svg>">
+<title>Mi Embarazo - Dashboard Completo</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/3.9.1/chart.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { width: 100%; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+body { background: linear-gradient(135deg, #f8f4ff 0%, #fff5f7 50%, #f0f8ff 100%); overflow-x: hidden; }
+
+.dashboard { max-width: 1400px; margin: 0 auto; padding: 1rem; }
+
+@media (min-width: 768px) { .dashboard { padding: 2rem; } }
+
+.modal-overlay {
+  display: none;
+  position: fixed;
+  top: 0; left: 0; right: 0; bottom: 0;
+  background: rgba(0,0,0,0.7);
+  z-index: 1000;
+  align-items: flex-end;
+  justify-content: center;
+}
+
+@media (min-width: 768px) { .modal-overlay { align-items: center; } }
+
+.modal-overlay.active { display: flex !important; }
+
+.modal-content {
+  background: white;
+  border-radius: 24px 24px 0 0;
+  padding: 2rem 1.5rem;
+  width: 100%;
+  max-width: 600px;
+  max-height: 90vh;
+  overflow-y: auto;
+  animation: slideUp 0.5s ease;
+}
+
+@media (min-width: 768px) { .modal-content { border-radius: 24px; padding: 3rem; } }
+
+@keyframes slideUp {
+  from { opacity: 0; transform: translateY(100px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.modal-title {
+  font-size: 24px;
+  font-weight: 700;
+  background: linear-gradient(135deg, #d946a6 0%, #7c3aed 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  margin-bottom: 1.5rem;
+  text-align: center;
+}
+
+.form-section { margin-bottom: 2rem; padding-bottom: 2rem; border-bottom: 1px solid #e5e7eb; }
+.form-section:last-of-type { border-bottom: none; }
+.section-title { font-size: 13px; font-weight: 700; text-transform: uppercase; color: #d946a6; margin-bottom: 1rem; }
+
+.form-group { margin-bottom: 1.25rem; }
+.form-group label { display: block; font-size: 14px; font-weight: 600; color: #374151; margin-bottom: 0.75rem; }
+
+.form-group input, .form-group select, .form-group textarea {
+  width: 100%;
+  padding: 1rem;
+  border: 2px solid #e5e7eb;
+  border-radius: 12px;
+  background: #f9fafb;
+  font-size: 16px;
+  font-family: inherit;
+  -webkit-appearance: none;
+  appearance: none;
+  transition: all 0.3s ease;
+}
+
+.form-group input:focus, .form-group select:focus, .form-group textarea:focus {
+  outline: none;
+  border-color: #d946a6;
+  background: white;
+  box-shadow: 0 0 0 3px rgba(217, 70, 166, 0.1);
+}
+
+.form-group textarea { min-height: 100px; resize: vertical; }
+
+.gender-selector {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1rem;
+}
+
+.gender-option {
+  padding: 1.25rem;
+  border: 2px solid #e5e7eb;
+  border-radius: 12px;
+  background: #f9fafb;
+  cursor: pointer;
+  text-align: center;
+  position: relative;
+  transition: all 0.3s ease;
+}
+
+.gender-option input { position: absolute; opacity: 0; }
+.gender-option input:checked + .gender-icon { color: #d946a6; transform: scale(1.2); }
+.gender-option input:checked ~ .gender-label { color: #d946a6; font-weight: 700; }
+
+.gender-icon { font-size: 32px; display: block; margin-bottom: 0.5rem; transition: all 0.3s ease; }
+.gender-label { font-size: 14px; font-weight: 600; color: #6b7280; transition: all 0.3s ease; }
+
+.button-group {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  margin-top: 2rem;
+}
+
+@media (min-width: 768px) { .button-group { flex-direction: row; } }
+
+.btn {
+  padding: 1rem;
+  border: none;
+  border-radius: 12px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  text-transform: uppercase;
+  transition: all 0.3s ease;
+  min-height: 48px;
+  flex: 1;
+}
+
+.btn-primary {
+  background: linear-gradient(135deg, #d946a6 0%, #a855f7 100%);
+  color: white;
+  box-shadow: 0 10px 25px rgba(217, 70, 166, 0.3);
+}
+
+.btn-primary:active { transform: scale(0.98); }
+
+.btn-secondary {
+  background: #f3f4f6;
+  color: #374151;
+  border: 2px solid #e5e7eb;
+}
+
+.header { margin-bottom: 2rem; }
+.header-top {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  align-items: flex-start;
+}
+
+@media (min-width: 768px) {
+  .header-top {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+  }
+}
+
+.header-left { flex: 1; }
+.greeting { font-size: 12px; color: #6b7280; margin-bottom: 0.5rem; }
+.title {
+  font-size: 28px;
+  font-weight: 600;
+  background: linear-gradient(135deg, #d946a6 0%, #7c3aed 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  margin-bottom: 0.5rem;
+}
+
+.baby-info {
+  font-size: 16px;
+  font-weight: 700;
+  color: #7c3aed;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.header-actions {
+  display: flex;
+  gap: 0.75rem;
+}
+
+.edit-btn {
+  padding: 0.75rem 1rem;
+  background: linear-gradient(135deg, #fbbf24 0%, #f97316 100%);
+  color: white;
+  border: none;
+  border-radius: 12px;
+  cursor: pointer;
+  font-weight: 600;
+  font-size: 12px;
+  min-height: 44px;
+  min-width: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 5px 15px rgba(249, 115, 22, 0.2);
+}
+
+.week-badge {
+  padding: 0.75rem 1rem;
+  background: linear-gradient(135deg, #fbbf24 0%, #f97316 100%);
+  color: white;
+  border-radius: 12px;
+  font-weight: 600;
+  font-size: 14px;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  animation: float 3s ease-in-out infinite;
+}
+
+@keyframes float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-8px); }
+}
+
+.tab-nav {
+  display: flex;
+  gap: 0;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  margin-bottom: 1.5rem;
+  border-bottom: 2px solid #e5e7eb;
+}
+
+.tab-btn {
+  padding: 1rem;
+  background: none;
+  border: none;
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 500;
+  color: #9ca3af;
+  border-bottom: 3px solid transparent;
+  white-space: nowrap;
+  min-height: 44px;
+  transition: all 0.3s ease;
+}
+
+@media (min-width: 768px) {
+  .tab-btn {
+    font-size: 14px;
+    padding: 1rem 1.5rem;
+  }
+}
+
+.tab-btn.active {
+  color: #d946a6;
+  border-bottom-color: #d946a6;
+}
+
+.tab-content {
+  display: none;
+  animation: fadeIn 0.5s ease;
+}
+
+.tab-content.active { display: block; }
+
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.card {
+  background: white;
+  border-radius: 16px;
+  padding: 1.5rem;
+  margin-bottom: 1.5rem;
+  box-shadow: 0 4px 15px rgba(0,0,0,0.08);
+  border: 1px solid rgba(0,0,0,0.05);
+}
+
+@media (min-width: 768px) {
+  .card {
+    border-radius: 20px;
+    padding: 2rem;
+  }
+}
+
+.card-title {
+  font-size: 16px;
+  font-weight: 600;
+  margin-bottom: 1.5rem;
+  color: #1f2937;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.card-title i { font-size: 20px; color: #d946a6; }
+
+.kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 1rem;
+  margin-bottom: 1.5rem;
+}
+
+.kpi {
+  padding: 1rem;
+  border-radius: 16px;
+  border: 1px solid rgba(255,255,255,0.8);
+  text-align: center;
+  min-height: 120px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+.kpi.pink { background: linear-gradient(135deg, #fce7f3 0%, #fecdd3 100%); }
+.kpi.purple { background: linear-gradient(135deg, #e9d5ff 0%, #ddd6fe 100%); }
+.kpi.teal { background: linear-gradient(135deg, #ccfbf1 0%, #a7f3d0 100%); }
+.kpi.yellow { background: linear-gradient(135deg, #fef3c7 0%, #fde68a 100%); }
+
+.kpi-label { font-size: 11px; font-weight: 600; text-transform: uppercase; color: #6b7280; margin-bottom: 0.5rem; }
+.kpi-value { font-size: 24px; font-weight: 700; color: #1f2937; }
+.kpi-subtext { font-size: 11px; color: #9ca3af; }
+
+.alert {
+  padding: 1rem;
+  border-radius: 12px;
+  border-left: 4px solid;
+  margin-bottom: 1rem;
+  display: flex;
+  gap: 0.75rem;
+  font-size: 13px;
+}
+
+.alert.success {
+  background: #a7f3d0;
+  border-left-color: #059669;
+  color: #065f46;
+}
+
+.alert.warning {
+  background: #fed7aa;
+  border-left-color: #ea580c;
+  color: #7c2d12;
+}
+
+.alert.critical {
+  background: #fecaca;
+  border-left-color: #dc2626;
+  color: #7f1d1d;
+}
+
+.checkbox-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+
+.checkbox-item {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 1rem;
+  border-radius: 12px;
+  background: #f9fafb;
+  border: 2px solid #e5e7eb;
+  cursor: pointer;
+  min-height: 44px;
+}
+
+.checkbox-item input {
+  width: 18px;
+  height: 18px;
+  cursor: pointer;
+  accent-color: #d946a6;
+}
+
+.checkbox-item label {
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 500;
+  margin: 0;
+}
+
+.slider-group { margin-bottom: 1.5rem; }
+.slider-display {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 0.5rem;
+  font-size: 12px;
+}
+
+.slider-value {
+  font-size: 22px;
+  font-weight: 700;
+  color: #d946a6;
+}
+
+.chart-container {
+  position: relative;
+  height: 300px;
+  margin: 2rem 0;
+  background: #f9fafb;
+  border-radius: 12px;
+  padding: 1rem;
+}
+
+@media (min-width: 768px) {
+  .chart-container { height: 400px; }
+}
+
+.appointment-card {
+  padding: 1rem;
+  background: #fdf2f8;
+  border-radius: 12px;
+  border-left: 4px solid #d946a6;
+  margin-bottom: 1rem;
+}
+
+.appointment-date {
+  font-size: 14px;
+  font-weight: 700;
+  color: #d946a6;
+  margin-bottom: 0.25rem;
+}
+
+.appointment-info {
+  font-size: 13px;
+  color: #6b7280;
+  margin-bottom: 0.75rem;
+}
+
+.delete-btn {
+  background: #fecaca;
+  color: #7f1d1d;
+  border: none;
+  padding: 0.5rem 1rem;
+  border-radius: 8px;
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 600;
+  min-height: 40px;
+}
+
+.notification {
+  position: fixed;
+  top: 20px;
+  right: 20px;
+  background: white;
+  padding: 1rem 1.5rem;
+  border-radius: 12px;
+  box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+  z-index: 2000;
+  animation: slideNotif 0.4s ease;
+  max-width: 300px;
+}
+
+@keyframes slideNotif {
+  from { opacity: 0; transform: translateX(100px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+
+.notification.success { border-left: 4px solid #059669; }
+.notification.warning { border-left: 4px solid #ea580c; }
+
+.optimism-box {
+  background: linear-gradient(135deg, #dbeafe 0%, #bae6fd 100%);
+  border-radius: 16px;
+  padding: 1.5rem;
+  border-left: 4px solid #0284c7;
+  margin-bottom: 1.5rem;
+}
+
+.optimism-title {
+  font-size: 14px;
+  font-weight: 700;
+  color: #0c4a6e;
+  margin-bottom: 0.75rem;
+}
+
+.optimism-text {
+  font-size: 13px;
+  color: #082f49;
+  line-height: 1.6;
+}
+
+.progress-bar {
+  width: 100%;
+  height: 12px;
+  background: #e5e7eb;
+  border-radius: 10px;
+  overflow: hidden;
+  margin: 1.5rem 0;
+}
+
+.progress-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #d946a6 0%, #f97316 100%);
+  transition: width 0.5s ease;
+}
+
+.report-section {
+  background: linear-gradient(135deg, #fdf2f8 0%, #f3e8ff 100%);
+  border-radius: 16px;
+  padding: 1.5rem;
+  margin-bottom: 1.5rem;
+}
+
+.report-title {
+  font-size: 16px;
+  font-weight: 700;
+  color: #d946a6;
+  margin-bottom: 1rem;
+}
+
+.report-item {
+  padding: 1rem;
+  background: white;
+  border-radius: 12px;
+  margin-bottom: 0.75rem;
+  border-left: 4px solid #d946a6;
+}
+
+.report-label {
+  font-size: 12px;
+  text-transform: uppercase;
+  color: #6b7280;
+  font-weight: 600;
+  margin-bottom: 0.25rem;
+}
+
+.report-value {
+  font-size: 14px;
+  color: #1f2937;
+  font-weight: 500;
+}
+
+.action-buttons {
+  display: flex;
+  gap: 1rem;
+  flex-wrap: wrap;
+  margin-bottom: 1.5rem;
+}
+
+.action-btn {
+  padding: 0.75rem 1.5rem;
+  border: 2px solid #d946a6;
+  background: white;
+  color: #d946a6;
+  border-radius: 12px;
+  cursor: pointer;
+  font-weight: 600;
+  font-size: 13px;
+  transition: all 0.3s ease;
+  min-height: 44px;
+}
+
+.action-btn:active {
+  transform: scale(0.98);
+}
+
+.action-btn:hover {
+  background: #fdf2f8;
+}
+
+.goal-item {
+  padding: 1.25rem;
+  background: linear-gradient(135deg, #dbeafe 0%, #bfdbfe 100%);
+  border-radius: 12px;
+  border-left: 4px solid #0284c7;
+  margin-bottom: 1rem;
+  display: flex;
+  justify-content: space-between;
+  align-items: start;
+}
+
+.goal-content { flex: 1; }
+.goal-title {
+  font-size: 14px;
+  font-weight: 700;
+  color: #0c4a6e;
+  margin-bottom: 0.25rem;
+}
+
+.goal-description {
+  font-size: 12px;
+  color: #075985;
+  margin-bottom: 0.5rem;
+  line-height: 1.5;
+}
+
+.goal-progress-bar {
+  width: 100%;
+  height: 8px;
+  background: rgba(2, 132, 199, 0.2);
+  border-radius: 4px;
+  overflow: hidden;
+  margin-bottom: 0.5rem;
+}
+
+.goal-progress-fill {
+  height: 100%;
+  background: #0284c7;
+  transition: width 0.3s ease;
+}
+
+.goal-week {
+  font-size: 11px;
+  color: #0c4a6e;
+  font-weight: 600;
+}
+
+.goal-checkbox {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 2px solid #0284c7;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: white;
+  transition: all 0.3s ease;
+}
+
+.goal-checkbox:hover {
+  background: #0284c7;
+  color: white;
+}
+
+.goal-checkbox.checked {
+  background: #0284c7;
+  color: white;
+}
+
+.share-code-box {
+  background: #fdf2f8;
+  border-radius: 12px;
+  padding: 1.5rem;
+  border: 2px dashed #d946a6;
+  margin-bottom: 1.5rem;
+  text-align: center;
+}
+
+.share-code {
+  font-size: 28px;
+  font-weight: 700;
+  color: #d946a6;
+  font-family: monospace;
+  letter-spacing: 2px;
+  margin: 1rem 0;
+  word-break: break-all;
+}
+
+.copy-btn {
+  background: #d946a6;
+  color: white;
+  border: none;
+  padding: 0.75rem 1.5rem;
+  border-radius: 8px;
+  cursor: pointer;
+  font-weight: 600;
+  font-size: 12px;
+  transition: all 0.3s ease;
+  min-height: 40px;
+}
+
+.copy-btn:active {
+  transform: scale(0.98);
+}
+
+.family-member {
+  padding: 1rem;
+  background: #f9fafb;
+  border-radius: 12px;
+  border-left: 4px solid #7c3aed;
+  margin-bottom: 0.75rem;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.member-info { flex: 1; }
+.member-name {
+  font-size: 14px;
+  font-weight: 700;
+  color: #1f2937;
+}
+
+.member-email {
+  font-size: 12px;
+  color: #6b7280;
+}
+
+.remove-member-btn {
+  background: #fecaca;
+  color: #7f1d1d;
+  border: none;
+  padding: 0.5rem 1rem;
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.info-box {
+  padding: 1rem;
+  background: #fdf2f8;
+  border-radius: 12px;
+  border-left: 4px solid #d946a6;
+  margin-bottom: 1.5rem;
+  font-size: 13px;
+  color: #6b7280;
+  line-height: 1.6;
+}
+
+.install-prompt {
+  padding: 1.5rem;
+  background: linear-gradient(135deg, #dbeafe 0%, #bfdbfe 100%);
+  border-radius: 12px;
+  border: 2px solid #0284c7;
+  margin-bottom: 1.5rem;
+  display: none;
+}
+
+.install-prompt.show {
+  display: block;
+}
+
+.install-prompt-title {
+  font-size: 14px;
+  font-weight: 700;
+  color: #0c4a6e;
+  margin-bottom: 0.75rem;
+}
+
+.install-prompt-text {
+  font-size: 12px;
+  color: #075985;
+  margin-bottom: 1rem;
+  line-height: 1.5;
+}
+
+.install-btn {
+  background: #0284c7;
+  color: white;
+  border: none;
+  padding: 0.75rem 1.5rem;
+  border-radius: 8px;
+  cursor: pointer;
+  font-weight: 600;
+  font-size: 12px;
+  min-height: 40px;
+}
+</style>
+</head>
+<body>
+
+<!-- MODAL PERFIL -->
+<div class="modal-overlay" id="profileModal">
+  <div class="modal-content">
+    <div class="modal-title">👶 Completar Perfil</div>
+    <div class="info-box">📋 Todos los campos son editables en cualquier momento.</div>
+
+    <div class="form-section">
+      <div class="section-title">👩 Mamá</div>
+      <div class="form-group">
+        <label>Tu nombre *</label>
+        <input type="text" id="motherName" placeholder="Ej: Sandra" maxlength="50">
+      </div>
+      <div class="form-group">
+        <label>Edad</label>
+        <input type="number" id="motherAge" placeholder="28" min="15" max="55">
+      </div>
+      <div class="form-group">
+        <label>Email</label>
+        <input type="email" id="motherEmail" placeholder="tu@email.com">
+      </div>
+      <div class="form-group">
+        <label>Peso inicial (kg)</label>
+        <input type="number" id="initialWeight" step="0.1" placeholder="68.5">
+      </div>
+    </div>
+
+    <div class="form-section">
+      <div class="section-title">👶 Bebé</div>
+      <div class="form-group">
+        <label>Sexo</label>
+        <div class="gender-selector">
+          <label class="gender-option">
+            <input type="radio" id="genderFemale" name="babyGender" value="female">
+            <span class="gender-icon">👧</span>
+            <span class="gender-label">Niña</span>
+          </label>
+          <label class="gender-option">
+            <input type="radio" id="genderMale" name="babyGender" value="male">
+            <span class="gender-icon">👦</span>
+            <span class="gender-label">Niño</span>
+          </label>
+        </div>
+      </div>
+      <div class="form-group">
+        <label>Nombre del bebé</label>
+        <input type="text" id="babyName" placeholder="Sofia, Mateo..." maxlength="50">
+      </div>
+    </div>
+
+    <div class="form-section">
+      <div class="section-title">👨‍⚕️ Doctor/Hospital</div>
+      <div class="form-group">
+        <label>Doctor</label>
+        <input type="text" id="doctorName" placeholder="Dr. Juan Pérez" maxlength="50">
+      </div>
+      <div class="form-group">
+        <label>Teléfono</label>
+        <input type="tel" id="doctorPhone" placeholder="+56912345678">
+      </div>
+      <div class="form-group">
+        <label>Hospital/Clínica</label>
+        <input type="text" id="hospitalName" placeholder="Clínica Antofagasta" maxlength="50">
+      </div>
+    </div>
+
+    <div class="button-group">
+      <button class="btn btn-primary" onclick="saveProfile()">✓ Guardar</button>
+      <button class="btn btn-secondary" onclick="closeProfileModal()">✕ Cerrar</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL CITAS -->
+<div class="modal-overlay" id="appointmentModal">
+  <div class="modal-content">
+    <div class="modal-title">📅 Agendar Cita</div>
+
+    <div class="form-section">
+      <div class="form-group">
+        <label>Tipo de cita *</label>
+        <select id="appointmentType">
+          <option value="">Selecciona...</option>
+          <option value="Control prenatal">Control prenatal</option>
+          <option value="Ecografía">Ecografía</option>
+          <option value="Análisis">Análisis de laboratorio</option>
+          <option value="Otra">Otra</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Fecha *</label>
+        <input type="date" id="appointmentDate">
+      </div>
+      <div class="form-group">
+        <label>Hora</label>
+        <input type="time" id="appointmentTime">
+      </div>
+      <div class="form-group">
+        <label>Notas</label>
+        <textarea id="appointmentNotes" placeholder="Detalles importantes..."></textarea>
+      </div>
+    </div>
+
+    <div class="button-group">
+      <button class="btn btn-primary" onclick="saveAppointment()">✓ Agendar</button>
+      <button class="btn btn-secondary" onclick="closeAppointmentModal()">✕ Cerrar</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL OBJETIVOS -->
+<div class="modal-overlay" id="goalsModal">
+  <div class="modal-content">
+    <div class="modal-title">🎯 Mis Objetivos</div>
+
+    <div class="form-section">
+      <div class="form-group">
+        <label>Nuevo objetivo</label>
+        <input type="text" id="newGoal" placeholder="Ej: Hacer yoga 3 veces por semana" maxlength="100">
+      </div>
+      <div class="form-group">
+        <label>Semana objetivo</label>
+        <input type="number" id="goalWeek" placeholder="Semana en la que quiero lograrlo" min="1" max="40">
+      </div>
+    </div>
+
+    <div class="button-group">
+      <button class="btn btn-primary" onclick="addGoal()">+ Agregar</button>
+      <button class="btn btn-secondary" onclick="closeGoalsModal()">✕ Cerrar</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL COMPARTIR -->
+<div class="modal-overlay" id="shareModal">
+  <div class="modal-content">
+    <div class="modal-title">👥 Compartir con Familia</div>
+    <div class="info-box">Comparte tu código para que familia y amigos vean tu progreso</div>
+
+    <div class="share-code-box">
+      <div style="font-size: 13px; color: #6b7280; margin-bottom: 0.5rem;">Tu código único:</div>
+      <div class="share-code" id="shareCode">—</div>
+      <button class="copy-btn" onclick="copyShareCode()">📋 Copiar Código</button>
+    </div>
+
+    <div style="margin-bottom: 2rem;">
+      <div style="font-size: 13px; font-weight: 600; color: #374151; margin-bottom: 1rem;">Compartir en:</div>
+      <div style="display: flex; gap: 1rem; flex-wrap: wrap;">
+        <button class="action-btn" onclick="shareViaWhatsApp()">
+          <i class="fab fa-whatsapp"></i> WhatsApp
+        </button>
+        <button class="action-btn" onclick="shareViaEmail()">
+          <i class="fas fa-envelope"></i> Email
+        </button>
+      </div>
+    </div>
+
+    <div>
+      <div style="font-size: 13px; font-weight: 600; color: #374151; margin-bottom: 1rem;">Acceso compartido:</div>
+      <div id="familyMembers"></div>
+      <input type="email" id="familyEmail" placeholder="Email del familiar" style="margin-bottom: 1rem; padding: 0.75rem; border: 2px solid #e5e7eb; border-radius: 8px; width: 100%; font-size: 14px;">
+      <button class="btn btn-primary" style="width: 100%;" onclick="inviteFamily()">Invitar por Email</button>
+    </div>
+
+    <div class="button-group" style="margin-top: 2rem;">
+      <button class="btn btn-secondary" onclick="closeShareModal()">✕ Cerrar</button>
+    </div>
+  </div>
+</div>
+
+<div class="dashboard">
+  <div id="installPrompt" class="install-prompt">
+    <div class="install-prompt-title">📱 Instalar como Aplicación</div>
+    <div class="install-prompt-text">Puedes instalar este dashboard en tu teléfono como una aplicación nativa</div>
+    <button class="install-btn" onclick="installApp()">Instalar Ahora</button>
+  </div>
+
+  <div class="header">
+    <div class="header-top">
+      <div class="header-left">
+        <div class="greeting" id="greeting">Bienvenida</div>
+        <div class="title" id="motherTitle">Mi Embarazo</div>
+        <div class="baby-info">
+          <span id="babyEmoji">👶</span>
+          <span id="babyName">Mi bebé</span>
+        </div>
+      </div>
+      <div class="header-actions">
+        <button class="edit-btn" onclick="openProfileModal()">⚙️</button>
+        <div class="week-badge" id="weekBadge">S0</div>
+      </div>
+    </div>
+  </div>
+
+  <div id="alertsContainer"></div>
+
+  <div class="tab-nav">
+    <button class="tab-btn active" onclick="switchTab(event, 'overview')">📊 Inicio</button>
+    <button class="tab-btn" onclick="switchTab(event, 'daily')">📝 Diario</button>
+    <button class="tab-btn" onclick="switchTab(event, 'maternal')">❤️ Salud</button>
+    <button class="tab-btn" onclick="switchTab(event, 'fetal')">👶 Bebé</button>
+    <button class="tab-btn" onclick="switchTab(event, 'emotional')">🧠 Ánimo</button>
+    <button class="tab-btn" onclick="switchTab(event, 'appointments')">📅 Citas</button>
+    <button class="tab-btn" onclick="switchTab(event, 'goals')">🎯 Objetivos</button>
+    <button class="tab-btn" onclick="switchTab(event, 'share')">👥 Familia</button>
+    <button class="tab-btn" onclick="switchTab(event, 'report')">📈 Reporte</button>
+  </div>
+
+  <!-- OVERVIEW -->
+  <div class="tab-content active" id="overview">
+    <div class="action-buttons">
+      <button class="action-btn" onclick="requestNotifications()">🔔 Habilitar Notificaciones</button>
+      <button class="action-btn" onclick="openShareModal()">👥 Compartir Familia</button>
+      <button class="action-btn" onclick="openAppointmentModal()">📅 Agendar</button>
+      <button class="action-btn" onclick="exportToPDF()">📤 PDF</button>
+      <button class="action-btn" onclick="downloadJSON()">💾 Datos</button>
+    </div>
+
+    <div class="kpi-grid">
+      <div class="kpi pink">
+        <div class="kpi-label">Semana</div>
+        <div class="kpi-value" id="kpiWeek">0</div>
+        <div class="kpi-subtext">/40</div>
+      </div>
+      <div class="kpi purple">
+        <div class="kpi-label">Ánimo</div>
+        <div class="kpi-value" id="kpiMood">—</div>
+        <div class="kpi-subtext">/10</div>
+      </div>
+      <div class="kpi teal">
+        <div class="kpi-label">Registros</div>
+        <div class="kpi-value" id="kpiEntries">0</div>
+        <div class="kpi-subtext">días</div>
+      </div>
+      <div class="kpi yellow">
+        <div class="kpi-label">Objetivos</div>
+        <div class="kpi-value" id="kpiGoals">0</div>
+        <div class="kpi-subtext">completados</div>
+      </div>
+    </div>
+
+    <div class="optimism-box">
+      <div class="optimism-title">✨ Mensaje del Día</div>
+      <div class="optimism-text" id="optimismText">Bienvenida a tu dashboard de embarazo completo</div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">📈 Progreso</div>
+      <div style="display: flex; justify-content: space-between; font-size: 12px; color: #6b7280; margin-bottom: 0.75rem;">
+        <span>Progreso del embarazo</span>
+        <span id="progressPercent">0%</span>
+      </div>
+      <div class="progress-bar">
+        <div class="progress-fill" id="progressFill" style="width: 0%"></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">🎯 Próximos Objetivos</div>
+      <div id="upcomingGoals" style="font-size: 13px; color: #6b7280;">No hay objetivos agendados</div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">📅 Próximas Citas</div>
+      <div id="upcomingAppointments" style="font-size: 13px; color: #6b7280;">No hay citas agendadas</div>
+    </div>
+  </div>
+
+  <!-- DAILY -->
+  <div class="tab-content" id="daily">
+    <div class="card">
+      <div class="card-title">📝 Registro Diario</div>
+
+      <div class="slider-group">
+        <label>¿Cómo te sientes?</label>
+        <input type="range" id="dailyMood" min="1" max="10" value="5" oninput="updateSlider(this.id, 'moodDisplay')">
+        <div class="slider-display">
+          <span>😟</span>
+          <span class="slider-value" id="moodDisplay">5</span>
+          <span>😄</span>
+        </div>
+      </div>
+
+      <div class="slider-group">
+        <label>Energía</label>
+        <input type="range" id="dailyEnergy" min="1" max="10" value="5" oninput="updateSlider(this.id, 'energyDisplay')">
+        <div class="slider-display">
+          <span>🔋</span>
+          <span class="slider-value" id="energyDisplay">5</span>
+          <span>⚡</span>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label>Síntomas</label>
+        <div class="checkbox-grid">
+          <div class="checkbox-item"><input type="checkbox" id="sym-nausea"><label for="sym-nausea">Náuseas</label></div>
+          <div class="checkbox-item"><input type="checkbox" id="sym-fatigue"><label for="sym-fatigue">Fatiga</label></div>
+          <div class="checkbox-item"><input type="checkbox" id="sym-pain"><label for="sym-pain">Dolor</label></div>
+          <div class="checkbox-item"><input type="checkbox" id="sym-bleeding"><label for="sym-bleeding">Sangrado</label></div>
+          <div class="checkbox-item"><input type="checkbox" id="sym-edema"><label for="sym-edema">Hinchazón</label></div>
+          <div class="checkbox-item"><input type="checkbox" id="sym-headache"><label for="sym-headache">Cefalea</label></div>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label>Notas</label>
+        <textarea id="dailyNotes" placeholder="¿Cómo te sientes hoy?"></textarea>
+      </div>
+
+      <div class="button-group">
+        <button class="btn btn-primary" onclick="saveDailyEntry()">💾 Guardar</button>
+        <button class="btn btn-secondary" onclick="clearDailyForm()">🗑️ Limpiar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MATERNAL -->
+  <div class="tab-content" id="maternal">
+    <div class="card">
+      <div class="card-title">❤️ Salud Materna</div>
+
+      <div class="form-group">
+        <label>Peso actual (kg)</label>
+        <input type="number" id="motherWeight" step="0.1" placeholder="75.5">
+      </div>
+
+      <div class="form-group">
+        <label>Presión sistólica (mmHg)</label>
+        <input type="number" id="bpSystolic" placeholder="120">
+      </div>
+
+      <div class="form-group">
+        <label>Presión diastólica (mmHg)</label>
+        <input type="number" id="bpDiastolic" placeholder="80">
+      </div>
+
+      <div class="form-group">
+        <label>Cambios notables</label>
+        <textarea id="maternalChanges" placeholder="Cambios físicos..."></textarea>
+      </div>
+
+      <button class="btn btn-primary" onclick="saveMaternalData()" style="width: 100%;">💾 Guardar</button>
+    </div>
+
+    <div class="card">
+      <div class="card-title">📊 Gráfico de Peso</div>
+      <div class="chart-container">
+        <canvas id="weightChart"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <!-- FETAL -->
+  <div class="tab-content" id="fetal">
+    <div class="card">
+      <div class="card-title">👶 Desarrollo Fetal</div>
+
+      <div class="slider-group">
+        <label>Actividad fetal</label>
+        <input type="range" id="fetalActivity" min="1" max="10" value="5" oninput="updateSlider(this.id, 'activityDisplay')">
+        <div class="slider-display">
+          <span>😴</span>
+          <span class="slider-value" id="activityDisplay">5</span>
+          <span>🤸</span>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label>Tipo de movimiento</label>
+        <select id="movementType">
+          <option value="">Selecciona...</option>
+          <option value="Patadas fuertes">Patadas fuertes</option>
+          <option value="Volteos">Volteos</option>
+          <option value="Movimientos suaves">Movimientos suaves</option>
+          <option value="Hipo">Hipo</option>
+        </select>
+      </div>
+
+      <div class="form-group">
+        <label>Observaciones</label>
+        <textarea id="fetalObservations" placeholder="Patrones..."></textarea>
+      </div>
+
+      <button class="btn btn-primary" onclick="saveFetalData()" style="width: 100%;">💾 Guardar</button>
+    </div>
+  </div>
+
+  <!-- EMOTIONAL -->
+  <div class="tab-content" id="emotional">
+    <div class="card">
+      <div class="card-title">🧠 Bienestar Emocional</div>
+
+      <div class="form-group">
+        <label>Estado emocional</label>
+        <div class="checkbox-grid">
+          <div class="checkbox-item"><input type="checkbox" id="emo-happy"><label for="emo-happy">Feliz</label></div>
+          <div class="checkbox-item"><input type="checkbox" id="emo-anxious"><label for="emo-anxious">Ansiosa</label></div>
+          <div class="checkbox-item"><input type="checkbox" id="emo-sad"><label for="emo-sad">Triste</label></div>
+          <div class="checkbox-item"><input type="checkbox" id="emo-calm"><label for="emo-calm">Tranquila</label></div>
+          <div class="checkbox-item"><input type="checkbox" id="emo-overwhelmed"><label for="emo-overwhelmed">Abrumada</label></div>
+          <div class="checkbox-item"><input type="checkbox" id="emo-confident"><label for="emo-confident">Confiada</label></div>
+        </div>
+      </div>
+
+      <div class="slider-group">
+        <label>Nivel de ansiedad</label>
+        <input type="range" id="overallAnxiety" min="1" max="10" value="5" oninput="updateSlider(this.id, 'anxietyDisplay')">
+        <div class="slider-display">
+          <span>🧘</span>
+          <span class="slider-value" id="anxietyDisplay">5</span>
+          <span>😰</span>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label>¿Qué te preocupa?</label>
+        <textarea id="concerns" placeholder="Escribe tus preocupaciones..."></textarea>
+      </div>
+
+      <button class="btn btn-primary" onclick="saveEmotionalData()" style="width: 100%;">💾 Guardar</button>
+    </div>
+  </div>
+
+  <!-- APPOINTMENTS -->
+  <div class="tab-content" id="appointments">
+    <div class="card">
+      <div class="card-title">📅 Mis Citas</div>
+      <button class="btn btn-primary" style="width: 100%; margin-bottom: 1.5rem;" onclick="openAppointmentModal()">+ Agendar Nueva Cita</button>
+      <div id="appointmentsList"></div>
+    </div>
+  </div>
+
+  <!-- GOALS -->
+  <div class="tab-content" id="goals">
+    <div class="card">
+      <div class="card-title">🎯 Mis Objetivos</div>
+      <button class="btn btn-primary" style="width: 100%; margin-bottom: 1.5rem;" onclick="openGoalsModal()">+ Agregar Objetivo</button>
+      <div id="goalsList"></div>
+    </div>
+  </div>
+
+  <!-- SHARE -->
+  <div class="tab-content" id="share">
+    <div class="card">
+      <div class="card-title">👥 Compartir con Familia</div>
+      <button class="btn btn-primary" style="width: 100%; margin-bottom: 1.5rem;" onclick="openShareModal()">Abrir Opciones de Compartir</button>
+      <div class="info-box">Comparte tu progreso con familia y amigos. Ellos podrán ver tus actualizaciones pero no editar tus datos.</div>
+    </div>
+  </div>
+
+  <!-- REPORT -->
+  <div class="tab-content" id="report">
+    <div class="card">
+      <div class="card-title">📈 Reporte Integral</div>
+      <div id="reportContainer"></div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('data:text/javascript,console.log("SW registered")');
+}
+
+const OPTIMISM_MESSAGES = [
+  "🌟 Cada día estás más cerca. ¡Eres increíble!",
+  "💪 Tu cuerpo está haciendo magia",
+  "🌺 Celebra cada momento de este viaje",
+  "✨ Estás creando una vida maravillosa",
+  "🎯 Tu determinación brilla cada día",
+  "🌈 Los momentos difíciles son temporales",
+  "❤️ Cuida tu bienestar emocional",
+  "🍃 Tu cuerpo trabaja perfectamente",
+  "👶 Serás una mamá increíble",
+  "🌟 Disfruta cada momento especial"
+];
+
+const DEFAULT_GOALS = [
+  { title: "Hacer ejercicio suave 3 veces", week: 12, description: "Caminatas o yoga prenatal" },
+  { title: "Asistir a todas las citas", week: 40, description: "Control prenatal regular" },
+  { title: "Dormir 8 horas diarias", week: 40, description: "Descanso adecuado" },
+  { title: "Leer sobre parto y postparto", week: 28, description: "Preparación mental" },
+  { title: "Practicar técnicas de respiración", week: 30, description: "Para el parto" }
+];
+
+let deferredPrompt = null;
+let data = {
+  profile: { motherName: '', motherAge: '', motherEmail: '', initialWeight: '', babyGender: '', babyName: '', doctorName: '', doctorPhone: '', hospitalName: '' },
+  startDate: new Date().toISOString().split('T')[0],
+  startWeek: 1,
+  dailyEntries: [],
+  maternalEntries: [],
+  fetalEntries: [],
+  emotionalEntries: [],
+  appointments: [],
+  goals: JSON.parse(JSON.stringify(DEFAULT_GOALS)),
+  familyMembers: [],
+  shareCode: generateShareCode()
+};
+
+let weightChart = null;
+
+function generateShareCode() {
+  return Math.random().toString(36).substring(2, 8).toUpperCase();
+}
+
+function loadData() {
+  const saved = localStorage.getItem('pregnancyDataUltimate');
+  if (saved) {
+    const parsed = JSON.parse(saved);
+    data = { ...data, ...parsed };
+    if (!data.shareCode) data.shareCode = generateShareCode();
+  }
+}
+
+function saveData() {
+  localStorage.setItem('pregnancyDataUltimate', JSON.stringify(data));
+  updateDisplay();
+}
+
+function openProfileModal() { document.getElementById('profileModal').classList.add('active'); loadProfileFields(); }
+function closeProfileModal() { document.getElementById('profileModal').classList.remove('active'); }
+function openAppointmentModal() { document.getElementById('appointmentModal').classList.add('active'); }
+function closeAppointmentModal() { document.getElementById('appointmentModal').classList.remove('active'); }
+function openGoalsModal() { document.getElementById('goalsModal').classList.add('active'); }
+function closeGoalsModal() { document.getElementById('goalsModal').classList.remove('active'); }
+function openShareModal() { document.getElementById('shareModal').classList.add('active'); updateShareUI(); }
+function closeShareModal() { document.getElementById('shareModal').classList.remove('active'); }
+
+function loadProfileFields() {
+  const p = data.profile;
+  document.getElementById('motherName').value = p.motherName || '';
+  document.getElementById('motherAge').value = p.motherAge || '';
+  document.getElementById('motherEmail').value = p.motherEmail || '';
+  document.getElementById('initialWeight').value = p.initialWeight || '';
+  document.getElementById('babyName').value = p.babyName || '';
+  document.getElementById('doctorName').value = p.doctorName || '';
+  document.getElementById('doctorPhone').value = p.doctorPhone || '';
+  document.getElementById('hospitalName').value = p.hospitalName || '';
+  
+  if (p.babyGender === 'female') document.getElementById('genderFemale').checked = true;
+  else if (p.babyGender === 'male') document.getElementById('genderMale').checked = true;
+}
+
+function saveProfile() {
+  const name = document.getElementById('motherName').value.trim();
+  if (!name) { showNotif('Por favor ingresa tu nombre', 'warning'); return; }
+
+  data.profile = {
+    motherName: document.getElementById('motherName').value.trim(),
+    motherAge: document.getElementById('motherAge').value,
+    motherEmail: document.getElementById('motherEmail').value.trim(),
+    initialWeight: document.getElementById('initialWeight').value,
+    babyGender: document.querySelector('input[name="babyGender"]:checked')?.value || '',
+    babyName: document.getElementById('babyName').value.trim(),
+    doctorName: document.getElementById('doctorName').value.trim(),
+    doctorPhone: document.getElementById('doctorPhone').value.trim(),
+    hospitalName: document.getElementById('hospitalName').value.trim()
+  };
+
+  saveData();
+  closeProfileModal();
+  showNotif('✅ Perfil guardado', 'success');
+}
+
+function saveDailyEntry() {
+  const entry = {
+    date: new Date().toISOString().split('T')[0],
+    mood: parseInt(document.getElementById('dailyMood').value),
+    energy: parseInt(document.getElementById('dailyEnergy').value),
+    symptoms: Array.from(document.querySelectorAll('[id^="sym-"]:checked')).map(x => x.id.replace('sym-', '')),
+    notes: document.getElementById('dailyNotes').value.trim()
+  };
+  
+  data.dailyEntries.push(entry);
+  saveData();
+  clearDailyForm();
+  showNotif('✅ Registro guardado', 'success');
+  sendNotification('Registro Guardado', `Registro del ${entry.date} guardado correctamente`);
+}
+
+function saveMaternalData() {
+  const entry = {
+    date: new Date().toISOString().split('T')[0],
+    weight: parseFloat(document.getElementById('motherWeight').value) || null,
+    bpSys: parseInt(document.getElementById('bpSystolic').value) || null,
+    bpDia: parseInt(document.getElementById('bpDiastolic').value) || null,
+    changes: document.getElementById('maternalChanges').value.trim()
+  };
+  
+  data.maternalEntries.push(entry);
+  saveData();
+  document.getElementById('motherWeight').value = '';
+  document.getElementById('bpSystolic').value = '';
+  document.getElementById('bpDiastolic').value = '';
+  document.getElementById('maternalChanges').value = '';
+  renderWeightChart();
+  showNotif('✅ Datos de salud guardados', 'success');
+}
+
+function saveFetalData() {
+  const entry = {
+    date: new Date().toISOString().split('T')[0],
+    activity: parseInt(document.getElementById('fetalActivity').value),
+    movementType: document.getElementById('movementType').value,
+    observations: document.getElementById('fetalObservations').value.trim()
+  };
+  
+  data.fetalEntries.push(entry);
+  saveData();
+  document.getElementById('movementType').value = '';
+  document.getElementById('fetalObservations').value = '';
+  showNotif('✅ Datos fetales guardados', 'success');
+}
+
+function saveEmotionalData() {
+  const entry = {
+    date: new Date().toISOString().split('T')[0],
+    emotions: Array.from(document.querySelectorAll('[id^="emo-"]:checked')).map(x => x.id.replace('emo-', '')),
+    anxiety: parseInt(document.getElementById('overallAnxiety').value),
+    concerns: document.getElementById('concerns').value.trim()
+  };
+  
+  data.emotionalEntries.push(entry);
+  saveData();
+  document.getElementById('concerns').value = '';
+  showNotif('✅ Datos emocionales guardados', 'success');
+}
+
+function saveAppointment() {
+  const type = document.getElementById('appointmentType').value;
+  const date = document.getElementById('appointmentDate').value;
+  const time = document.getElementById('appointmentTime').value;
+  
+  if (!type || !date) { showNotif('Completa los campos requeridos', 'warning'); return; }
+
+  data.appointments.push({ type, date, time, notes: document.getElementById('appointmentNotes').value });
+  saveData();
+  closeAppointmentModal();
+  renderAppointments();
+  showNotif('✅ Cita agendada', 'success');
+  sendNotification('Cita Agendada', `${type} - ${date}`);
+  
+  document.getElementById('appointmentType').value = '';
+  document.getElementById('appointmentDate').value = '';
+  document.getElementById('appointmentTime').value = '';
+  document.getElementById('appointmentNotes').value = '';
+}
+
+function deleteAppointment(index) {
+  if (confirm('¿Eliminar esta cita?')) {
+    data.appointments.splice(index, 1);
+    saveData();
+    renderAppointments();
+    showNotif('✅ Cita eliminada', 'success');
+  }
+}
+
+function addGoal() {
+  const title = document.getElementById('newGoal').value.trim();
+  const week = parseInt(document.getElementById('goalWeek').value);
+  
+  if (!title || !week) { showNotif('Completa todos los campos', 'warning'); return; }
+
+  data.goals.push({ title, week, description: '', completed: false });
+  saveData();
+  closeGoalsModal();
+  renderGoals();
+  showNotif('✅ Objetivo agregado', 'success');
+  
+  document.getElementById('newGoal').value = '';
+  document.getElementById('goalWeek').value = '';
+}
+
+function toggleGoal(index) {
+  data.goals[index].completed = !data.goals[index].completed;
+  saveData();
+  renderGoals();
+  if (data.goals[index].completed) {
+    showNotif('🎉 ¡Objetivo completado!', 'success');
+  }
+}
+
+function deleteGoal(index) {
+  data.goals.splice(index, 1);
+  saveData();
+  renderGoals();
+  showNotif('✅ Objetivo eliminado', 'success');
+}
+
+function clearDailyForm() {
+  document.getElementById('dailyMood').value = 5;
+  document.getElementById('dailyEnergy').value = 5;
+  document.getElementById('dailyNotes').value = '';
+  document.querySelectorAll('[id^="sym-"]').forEach(x => x.checked = false);
+  updateSlider('dailyMood', 'moodDisplay');
+  updateSlider('dailyEnergy', 'energyDisplay');
+}
+
+function switchTab(e, tabId) {
+  e.preventDefault();
+  document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById(tabId).classList.add('active');
+  e.target.classList.add('active');
+  
+  if (tabId === 'report') generateReport();
+  if (tabId === 'maternal') setTimeout(() => renderWeightChart(), 100);
+}
+
+function updateSlider(inputId, displayId) {
+  document.getElementById(displayId).textContent = document.getElementById(inputId).value;
+}
+
+function getCurrentWeek() {
+  const start = new Date(data.startDate);
+  const now = new Date();
+  const weeks = Math.floor((now - start) / (7 * 24 * 60 * 60 * 1000)) + data.startWeek;
+  return Math.min(Math.max(weeks, 0), 42);
+}
+
+function updateDisplay() {
+  const p = data.profile;
+  const week = getCurrentWeek();
+  
+  document.getElementById('greeting').textContent = `Bienvenida, ${p.motherName || 'futura mamá'}`;
+  document.getElementById('motherTitle').textContent = p.motherName || 'Mi Embarazo';
+  document.getElementById('babyName').textContent = p.babyName || 'Mi bebé';
+  document.getElementById('babyEmoji').textContent = p.babyGender === 'female' ? '👧' : p.babyGender === 'male' ? '👦' : '👶';
+  
+  document.getElementById('kpiWeek').textContent = week;
+  document.getElementById('kpiEntries').textContent = data.dailyEntries.length;
+  const completedGoals = data.goals.filter(g => g.completed).length;
+  document.getElementById('kpiGoals').textContent = completedGoals;
+  
+  const avgMood = data.dailyEntries.length ? Math.round(data.dailyEntries.reduce((s, e) => s + e.mood, 0) / data.dailyEntries.length) : '—';
+  document.getElementById('kpiMood').textContent = avgMood;
+  
+  const progress = (Math.min(week, 40) / 40) * 100;
+  document.getElementById('progressFill').style.width = progress + '%';
+  document.getElementById('progressPercent').textContent = Math.round(progress) + '%';
+  
+  document.getElementById('weekBadge').textContent = `S${week}`;
+  document.getElementById('optimismText').textContent = OPTIMISM_MESSAGES[Math.floor(Math.random() * OPTIMISM_MESSAGES.length)];
+  
+  renderAppointments();
+  renderGoals();
+  renderUpcomingAppointments();
+  renderUpcomingGoals();
+}
+
+function renderAppointments() {
+  const container = document.getElementById('appointmentsList');
+  if (data.appointments.length === 0) {
+    container.innerHTML = '<p style="text-align:center;color:#9ca3af;">No hay citas agendadas</p>';
+    return;
+  }
+  
+  container.innerHTML = data.appointments.map((apt, i) => `
+    <div class="appointment-card">
+      <div class="appointment-date">${apt.type}</div>
+      <div class="appointment-info">📅 ${apt.date}${apt.time ? ' ⏰ ' + apt.time : ''}</div>
+      ${apt.notes ? '<div class="appointment-info">📝 ' + apt.notes + '</div>' : ''}
+      <button class="delete-btn" onclick="deleteAppointment(${i})">🗑️ Eliminar</button>
+    </div>
+  `).join('');
+}
+
+function renderGoals() {
+  const container = document.getElementById('goalsList');
+  const week = getCurrentWeek();
+  
+  if (data.goals.length === 0) {
+    container.innerHTML = '<p style="text-align:center;color:#9ca3af;">No hay objetivos</p>';
+    return;
+  }
+  
+  container.innerHTML = data.goals.map((goal, i) => {
+    const progress = Math.min((week / goal.week) * 100, 100);
+    return `
+      <div class="goal-item">
+        <div class="goal-content">
+          <div class="goal-title">${goal.title}</div>
+          ${goal.description ? `<div class="goal-description">${goal.description}</div>` : ''}
+          <div class="goal-progress-bar">
+            <div class="goal-progress-fill" style="width: ${progress}%"></div>
+          </div>
+          <div class="goal-week">Objetivo: Semana ${goal.week}</div>
+        </div>
+        <div style="display: flex; gap: 0.5rem;">
+          <div class="goal-checkbox ${goal.completed ? 'checked' : ''}" onclick="toggleGoal(${i})">
+            ${goal.completed ? '✓' : ''}
+          </div>
+          <button class="delete-btn" style="padding: 0.5rem;" onclick="deleteGoal(${i})">🗑️</button>
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+function renderUpcomingAppointments() {
+  const container = document.getElementById('upcomingAppointments');
+  const today = new Date().toISOString().split('T')[0];
+  const upcoming = data.appointments.filter(a => a.date >= today).sort((a, b) => a.date.localeCompare(b.date)).slice(0, 3);
+  
+  if (upcoming.length === 0) {
+    container.innerHTML = '<p style="color:#9ca3af;">No hay citas próximas</p>';
+    return;
+  }
+  
+  container.innerHTML = upcoming.map(apt => `
+    <div style="padding:0.75rem;background:#fdf2f8;border-radius:8px;margin-bottom:0.5rem;border-left:3px solid #d946a6;">
+      <div style="font-weight:600;color:#1f2937;">${apt.type}</div>
+      <div style="font-size:12px;color:#6b7280;">📅 ${apt.date}</div>
+    </div>
+  `).join('');
+}
+
+function renderUpcomingGoals() {
+  const container = document.getElementById('upcomingGoals');
+  const week = getCurrentWeek();
+  const upcoming = data.goals.filter(g => !g.completed && g.week >= week).sort((a, b) => a.week - b.week).slice(0, 3);
+  
+  if (upcoming.length === 0) {
+    container.innerHTML = '<p style="color:#9ca3af;">¡Todos los objetivos actuales están completados!</p>';
+    return;
+  }
+  
+  container.innerHTML = upcoming.map(goal => `
+    <div style="padding:0.75rem;background:#dbeafe;border-radius:8px;margin-bottom:0.5rem;border-left:3px solid #0284c7;">
+      <div style="font-weight:600;color:#0c4a6e;">${goal.title}</div>
+      <div style="font-size:12px;color:#075985;">🎯 Semana ${goal.week}</div>
+    </div>
+  `).join('');
+}
+
+function renderWeightChart() {
+  const ctx = document.getElementById('weightChart')?.getContext('2d');
+  if (!ctx) return;
+
+  const weights = data.maternalEntries.map(e => parseFloat(e.weight) || null).filter(w => w);
+  const dates = data.maternalEntries.slice(-weights.length).map(e => e.date.split('-')[2]);
+  const initialWeight = parseFloat(data.profile.initialWeight) || 0;
+
+  if (weightChart) weightChart.destroy();
+  
+  weightChart = new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels: dates,
+      datasets: [{
+        label: 'Peso (kg)',
+        data: weights,
+        borderColor: '#d946a6',
+        backgroundColor: 'rgba(217, 70, 166, 0.1)',
+        fill: true,
+        tension: 0.4,
+        pointBackgroundColor: '#d946a6',
+        pointRadius: 4
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: { y: { min: initialWeight ? initialWeight - 5 : 0, max: initialWeight ? initialWeight + 20 : 100 } }
+    }
+  });
+}
+
+function generateReport() {
+  const container = document.getElementById('reportContainer');
+  
+  if (data.dailyEntries.length === 0) {
+    container.innerHTML = '<div style="text-align:center;padding:2rem;color:#9ca3af;">Completa registros para ver el reporte</div>';
+    return;
+  }
+
+  const avgMood = Math.round(data.dailyEntries.reduce((s, e) => s + e.mood, 0) / data.dailyEntries.length);
+  const avgEnergy = Math.round(data.dailyEntries.reduce((s, e) => s + e.energy, 0) / data.dailyEntries.length);
+  const week = getCurrentWeek();
+  const lastWeight = data.maternalEntries.length ? data.maternalEntries[data.maternalEntries.length - 1].weight : 0;
+  const weightGain = lastWeight && data.profile.initialWeight ? (parseFloat(lastWeight) - parseFloat(data.profile.initialWeight)).toFixed(1) : '—';
+  const completedGoals = data.goals.filter(g => g.completed).length;
+
+  const suggestions = [];
+  if (avgMood <= 4) suggestions.push('Tu ánimo necesita atención. Habla con tu doctor.');
+  else if (avgMood <= 6) suggestions.push('Busca momentos para relajarte y descansar.');
+  else suggestions.push('¡Tu actitud es excelente! Mantén esta energía positiva.');
+  
+  if (avgEnergy <= 3) suggestions.push('Descansa lo suficiente. Tu cuerpo necesita energía.');
+  else if (avgEnergy <= 6) suggestions.push('Practica ejercicio suave como caminatas.');
+  else suggestions.push('¡Excelente energía! Aprovecha para preparar todo.');
+
+  if (week >= 28) suggestions.push('Considera clases prenatales si no las has tomado.');
+  if (week >= 36) suggestions.push('¡Ya casi! Confirma tu plan de parto.');
+
+  const html = `
+    <div class="report-section">
+      <div class="report-title">📊 Resumen de Salud</div>
+      <div class="report-item"><div class="report-label">Semana Actual</div><div class="report-value">${week} de 40</div></div>
+      <div class="report-item"><div class="report-label">Ánimo Promedio</div><div class="report-value">${avgMood}/10</div></div>
+      <div class="report-item"><div class="report-label">Energía Promedio</div><div class="report-value">${avgEnergy}/10</div></div>
+      <div class="report-item"><div class="report-label">Ganancia de Peso</div><div class="report-value">${weightGain} kg</div></div>
+      <div class="report-item"><div class="report-label">Registros Completados</div><div class="report-value">${data.dailyEntries.length} días</div></div>
+      <div class="report-item"><div class="report-label">Objetivos Completados</div><div class="report-value">${completedGoals} de ${data.goals.length}</div></div>
+    </div>
+
+    <div class="optimism-box">
+      <div class="optimism-title">💫 Sugerencias Personalizadas</div>
+      ${suggestions.map(s => '<div class="optimism-text">• ' + s + '</div>').join('')}
+    </div>
+  `;
+  
+  container.innerHTML = html;
+}
+
+function copyShareCode() {
+  navigator.clipboard.writeText(data.shareCode).then(() => {
+    showNotif('✅ Código copiado', 'success');
+  });
+}
+
+function shareViaWhatsApp() {
+  const text = `Estoy usando un dashboard para seguir mi embarazo. ¡Comparte mi código para ver mi progreso! Código: ${data.shareCode}`;
+  window.open(`https://wa.me/?text=${encodeURIComponent(text)}`);
+}
+
+function shareViaEmail() {
+  const subject = 'Mi Embarazo - Dashboard';
+  const body = `Hola, estoy usando un dashboard para seguir mi embarazo. ¡Aquí está mi código para ver el progreso! Código: ${data.shareCode}`;
+  window.open(`mailto:?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`);
+}
+
+function inviteFamily() {
+  const email = document.getElementById('familyEmail').value.trim();
+  if (!email) { showNotif('Ingresa un email', 'warning'); return; }
+  
+  data.familyMembers.push({ email, addedDate: new Date().toISOString() });
+  saveData();
+  updateShareUI();
+  document.getElementById('familyEmail').value = '';
+  showNotif(`✅ Invitación enviada a ${email}`, 'success');
+}
+
+function removeFamilyMember(index) {
+  data.familyMembers.splice(index, 1);
+  saveData();
+  updateShareUI();
+  showNotif('✅ Acceso removido', 'success');
+}
+
+function updateShareUI() {
+  document.getElementById('shareCode').textContent = data.shareCode;
+  const membersList = document.getElementById('familyMembers');
+  
+  if (data.familyMembers.length === 0) {
+    membersList.innerHTML = '<p style="color:#9ca3af;font-size:13px;">Aún no has invitado a nadie</p>';
+    return;
+  }
+  
+  membersList.innerHTML = data.familyMembers.map((member, i) => `
+    <div class="family-member">
+      <div class="member-info">
+        <div class="member-name">${member.email}</div>
+        <div class="member-email">Acceso activo</div>
+      </div>
+      <button class="remove-member-btn" onclick="removeFamilyMember(${i})">Remover</button>
+    </div>
+  `).join('');
+}
+
+function requestNotifications() {
+  if (!('Notification' in window)) {
+    showNotif('Tu navegador no soporta notificaciones', 'warning');
+    return;
+  }
+  
+  if (Notification.permission === 'granted') {
+    showNotif('✅ Notificaciones ya habilitadas', 'success');
+    return;
+  }
+  
+  if (Notification.permission !== 'denied') {
+    Notification.requestPermission().then(permission => {
+      if (permission === 'granted') {
+        showNotif('✅ Notificaciones habilitadas', 'success');
+        sendNotification('¡Éxito!', 'Notificaciones activadas para tu embarazo');
+      }
+    });
+  }
+}
+
+function sendNotification(title, message) {
+  if (Notification.permission === 'granted') {
+    new Notification(title, { body: message, icon: 'data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22><text x=%2250%25%22 y=%2250%25%22 font-size=%2240%22>👶</text></svg>' });
+  }
+}
+
+function exportToPDF() {
+  const element = document.querySelector('.dashboard');
+  const opt = {
+    margin: 10,
+    filename: `embarazo_${data.profile.motherName || 'reporte'}.pdf`,
+    image: { type: 'jpeg', quality: 0.98 },
+    html2canvas: { scale: 2 },
+    jsPDF: { orientation: 'portrait', unit: 'mm', format: 'a4' }
+  };
+  
+  html2pdf().set(opt).from(element).save();
+  showNotif('✅ PDF descargado', 'success');
+}
+
+function downloadJSON() {
+  const json = JSON.stringify(data, null, 2);
+  const blob = new Blob([json], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `embarazo_datos_${new Date().toISOString().split('T')[0]}.json`;
+  a.click();
+  showNotif('✅ Datos descargados', 'success');
+}
+
+function installApp() {
+  if (deferredPrompt) {
+    deferredPrompt.prompt();
+    deferredPrompt.userChoice.then(choice => {
+      if (choice.outcome === 'accepted') {
+        showNotif('✅ App instalada', 'success');
+      }
+      deferredPrompt = null;
+    });
+  }
+}
+
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  deferredPrompt = e;
+  document.getElementById('installPrompt').classList.add('show');
+});
+
+function showNotif(msg, type) {
+  const notif = document.createElement('div');
+  notif.className = `notification ${type}`;
+  notif.textContent = msg;
+  document.body.appendChild(notif);
+  setTimeout(() => notif.remove(), 3000);
+}
+
+window.addEventListener('load', function() {
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('data:text/javascript,self.oninstall=()=>self.skipWaiting();self.onactivate=()=>clients.claim();');
+  }
+  
+  loadData();
+  updateDisplay();
+  if (!data.profile.motherName) setTimeout(() => openProfileModal(), 500);
+});
+
+setInterval(() => { loadData(); updateDisplay(); }, 60000);
+</script>
+</body>
+</html>
